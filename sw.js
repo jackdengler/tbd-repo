@@ -1,4 +1,4 @@
-const CACHE = 'tbd-v1';
+const CACHE = 'inbox-cleaner-v1';
 const ASSETS = ['/', '/index.html', '/manifest.json'];
 
 self.addEventListener('install', e => {
@@ -16,6 +16,10 @@ self.addEventListener('activate', e => {
 });
 
 self.addEventListener('fetch', e => {
+  // Don't cache Gmail API calls
+  if (e.request.url.includes('googleapis.com') || e.request.url.includes('accounts.google.com')) {
+    return;
+  }
   e.respondWith(
     caches.match(e.request).then(r => r || fetch(e.request))
   );
