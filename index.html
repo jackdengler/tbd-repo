@@ -209,6 +209,12 @@
     /* Unsubscribed state */
     .ml-item.unsubbed { opacity: 0.5; }
     .ml-item.unsubbed .ml-name { text-decoration: line-through; }
+
+    /* Failed unsub state */
+    .ml-item.unsub-failed { border-left: 3px solid var(--danger); }
+    .btn-unsub.failed { background: var(--danger); color: #fff; }
+    .unsub-actions { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; flex-shrink: 0; }
+    .btn-failed-link { font-size: 11px; color: var(--danger); text-decoration: underline; background: none; border: none; cursor: pointer; padding: 0; }
   </style>
 </head>
 <body>
@@ -309,6 +315,7 @@ let selectedSenders = new Set();
 let sortBy = 'count';
 let whitelistedSenders = new Set(); // persisted in localStorage
 let unsubscribedSenders = new Set(); // persisted in localStorage
+let failedUnsubSenders = new Set(); // persisted in localStorage
 let dateFilterFrom = null;
 let dateFilterTo = null;
 let hasMorePages = false;
@@ -322,12 +329,15 @@ function loadRules() {
     if (saved) whitelistedSenders = new Set(JSON.parse(saved));
     const unsubs = localStorage.getItem('inbox_cleaner_unsubscribed');
     if (unsubs) unsubscribedSenders = new Set(JSON.parse(unsubs));
+    const failed = localStorage.getItem('inbox_cleaner_failed_unsub');
+    if (failed) failedUnsubSenders = new Set(JSON.parse(failed));
   } catch {}
 }
 
 function saveRules() {
   localStorage.setItem('inbox_cleaner_whitelist', JSON.stringify([...whitelistedSenders]));
   localStorage.setItem('inbox_cleaner_unsubscribed', JSON.stringify([...unsubscribedSenders]));
+  localStorage.setItem('inbox_cleaner_failed_unsub', JSON.stringify([...failedUnsubSenders]));
 }
 
 function loadTheme() {
@@ -722,11 +732,21 @@ function renderMailingLists() {
   }
   el.innerHTML = filtered.map(s => {
     const isUnsubbed = unsubscribedSenders.has(s.email);
+    const isFailed = failedUnsubSenders.has(s.email);
     const httpLink = extractUnsubLink(s.unsubscribe);
     const mailtoLink = extractMailtoUnsub(s.unsubscribe);
     let unsubBtn;
-    if (isUnsubbed) {
-      unsubBtn = `<span class="btn-unsub done">Unsubscribed</span>`;
+    if (isFailed) {
+      // Failed — show red status + retry link
+      const retryLink = httpLink
+        ? `<a href="${esc(httpLink)}" target="_blank" rel="noopener" class="btn-unsub" onclick="event.stopPropagation();markUnsubscribed('${esc(s.email)}')">Retry</a>`
+        : mailtoLink
+          ? `<button class="btn-unsub" onclick="event.stopPropagation();sendMailtoUnsub('${esc(mailtoLink)}','${esc(s.email)}')">Retry Email</button>`
+          : '';
+      unsubBtn = `<div class="unsub-actions">${retryLink}<span class="btn-unsub failed">Failed</span></div>`;
+    } else if (isUnsubbed) {
+      // Unsubscribed — show done + "didn't work?" link
+      unsubBtn = `<div class="unsub-actions"><button class="btn-failed-link" onclick="event.stopPropagation();markFailed('${esc(s.email)}')">Didn't work?</button><span class="btn-unsub done">Unsubscribed</span></div>`;
     } else if (httpLink) {
       unsubBtn = `<a href="${esc(httpLink)}" target="_blank" rel="noopener" class="btn-unsub" onclick="event.stopPropagation();markUnsubscribed('${esc(s.email)}')">Unsubscribe</a>`;
     } else if (mailtoLink) {
@@ -735,10 +755,10 @@ function renderMailingLists() {
       unsubBtn = `<span class="btn-unsub done">No Link</span>`;
     }
     return `
-    <div class="ml-item${isUnsubbed ? ' unsubbed' : ''}">
+    <div class="ml-item${isUnsubbed && !isFailed ? ' unsubbed' : ''}${isFailed ? ' unsub-failed' : ''}">
       <div class="ml-info">
         <div class="ml-name">${esc(s.name || s.email)}</div>
-        <div class="ml-detail">${s.count} emails &middot; ${esc(s.email)}${s.type === 'newsletter' ? ' &middot; Newsletter' : s.type === 'transactional' ? ' &middot; Transactional' : ''}${isUnsubbed ? ' &middot; Done' : ''}</div>
+        <div class="ml-detail">${s.count} emails &middot; ${esc(s.email)}${s.type === 'newsletter' ? ' &middot; Newsletter' : s.type === 'transactional' ? ' &middot; Transactional' : ''}${isFailed ? ' &middot; Still getting emails' : isUnsubbed ? ' &middot; Done' : ''}</div>
       </div>
       ${unsubBtn}
     </div>
@@ -775,9 +795,17 @@ function extractMailtoUnsub(raw) {
 // ── Unsubscribe Tracking ──
 function markUnsubscribed(email) {
   unsubscribedSenders.add(email);
+  failedUnsubSenders.delete(email);
   saveRules();
-  // Re-render after a short delay (let the link open first)
   setTimeout(() => renderMailingLists(), 500);
+}
+
+function markFailed(email) {
+  failedUnsubSenders.add(email);
+  unsubscribedSenders.delete(email);
+  saveRules();
+  renderMailingLists();
+  toast(`Marked ${senderMap[email]?.name || email} as failed — try again or use a different method`);
 }
 
 // ── Mailto Unsubscribe via Gmail API ──
