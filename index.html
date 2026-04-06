@@ -205,6 +205,10 @@
 
     /* Keep badge */
     .kept-badge { font-size: 11px; color: var(--success); font-weight: 600; background: rgba(34,197,94,0.15); padding: 2px 8px; border-radius: 6px; }
+
+    /* Unsubscribed state */
+    .ml-item.unsubbed { opacity: 0.5; }
+    .ml-item.unsubbed .ml-name { text-decoration: line-through; }
   </style>
 </head>
 <body>
@@ -304,6 +308,7 @@ let mailingListSenders = [];
 let selectedSenders = new Set();
 let sortBy = 'count';
 let whitelistedSenders = new Set(); // persisted in localStorage
+let unsubscribedSenders = new Set(); // persisted in localStorage
 let dateFilterFrom = null;
 let dateFilterTo = null;
 let hasMorePages = false;
@@ -315,11 +320,14 @@ function loadRules() {
   try {
     const saved = localStorage.getItem('inbox_cleaner_whitelist');
     if (saved) whitelistedSenders = new Set(JSON.parse(saved));
+    const unsubs = localStorage.getItem('inbox_cleaner_unsubscribed');
+    if (unsubs) unsubscribedSenders = new Set(JSON.parse(unsubs));
   } catch {}
 }
 
 function saveRules() {
   localStorage.setItem('inbox_cleaner_whitelist', JSON.stringify([...whitelistedSenders]));
+  localStorage.setItem('inbox_cleaner_unsubscribed', JSON.stringify([...unsubscribedSenders]));
 }
 
 function loadTheme() {
@@ -713,21 +721,24 @@ function renderMailingLists() {
     return;
   }
   el.innerHTML = filtered.map(s => {
+    const isUnsubbed = unsubscribedSenders.has(s.email);
     const httpLink = extractUnsubLink(s.unsubscribe);
     const mailtoLink = extractMailtoUnsub(s.unsubscribe);
     let unsubBtn;
-    if (httpLink) {
-      unsubBtn = `<a href="${esc(httpLink)}" target="_blank" rel="noopener" class="btn-unsub" onclick="event.stopPropagation()">Unsubscribe</a>`;
+    if (isUnsubbed) {
+      unsubBtn = `<span class="btn-unsub done">Unsubscribed</span>`;
+    } else if (httpLink) {
+      unsubBtn = `<a href="${esc(httpLink)}" target="_blank" rel="noopener" class="btn-unsub" onclick="event.stopPropagation();markUnsubscribed('${esc(s.email)}')">Unsubscribe</a>`;
     } else if (mailtoLink) {
       unsubBtn = `<button class="btn-unsub" onclick="event.stopPropagation();sendMailtoUnsub('${esc(mailtoLink)}','${esc(s.email)}')">Unsub via Email</button>`;
     } else {
       unsubBtn = `<span class="btn-unsub done">No Link</span>`;
     }
     return `
-    <div class="ml-item">
+    <div class="ml-item${isUnsubbed ? ' unsubbed' : ''}">
       <div class="ml-info">
         <div class="ml-name">${esc(s.name || s.email)}</div>
-        <div class="ml-detail">${s.count} emails &middot; ${esc(s.email)}${s.type === 'newsletter' ? ' &middot; Newsletter' : s.type === 'transactional' ? ' &middot; Transactional' : ''}</div>
+        <div class="ml-detail">${s.count} emails &middot; ${esc(s.email)}${s.type === 'newsletter' ? ' &middot; Newsletter' : s.type === 'transactional' ? ' &middot; Transactional' : ''}${isUnsubbed ? ' &middot; Done' : ''}</div>
       </div>
       ${unsubBtn}
     </div>
@@ -736,16 +747,37 @@ function renderMailingLists() {
 
 function extractUnsubLink(raw) {
   if (!raw) return '';
-  const httpMatch = raw.match(/<?(https?:\/\/[^>,\s]+)>?/);
-  if (httpMatch) return httpMatch[1];
+  // List-Unsubscribe header format: <https://example.com/unsub>, <mailto:unsub@example.com>
+  // Extract all angle-bracketed entries, then find HTTP ones
+  const entries = raw.match(/<[^>]+>/g) || [];
+  for (const entry of entries) {
+    const url = entry.slice(1, -1).trim(); // strip < >
+    if (/^https?:\/\//i.test(url)) return url;
+  }
+  // Fallback: try to find bare HTTP URL
+  const bare = raw.match(/(https?:\/\/[^\s,><]+)/i);
+  if (bare) return bare[1];
   return '';
 }
 
 function extractMailtoUnsub(raw) {
   if (!raw) return '';
-  const mailtoMatch = raw.match(/<?(mailto:[^>,\s]+)>?/i);
-  if (mailtoMatch) return mailtoMatch[1];
+  const entries = raw.match(/<[^>]+>/g) || [];
+  for (const entry of entries) {
+    const url = entry.slice(1, -1).trim();
+    if (/^mailto:/i.test(url)) return url;
+  }
+  const bare = raw.match(/(mailto:[^\s,><]+)/i);
+  if (bare) return bare[1];
   return '';
+}
+
+// ── Unsubscribe Tracking ──
+function markUnsubscribed(email) {
+  unsubscribedSenders.add(email);
+  saveRules();
+  // Re-render after a short delay (let the link open first)
+  setTimeout(() => renderMailingLists(), 500);
 }
 
 // ── Mailto Unsubscribe via Gmail API ──
@@ -772,6 +804,7 @@ async function sendMailtoUnsub(mailtoUri, senderEmail) {
       .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
     await gmailPost('messages/send', { raw: encoded });
+    markUnsubscribed(senderEmail);
     toast(`Unsubscribe email sent for ${senderEmail}`);
   } catch (e) {
     toast('Error sending unsubscribe: ' + e.message);
