@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Inbox Cleaner</title>
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#0a0a0a">
+  <meta name="theme-color" content="#0a0a0a" id="metaTheme">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -17,6 +17,12 @@
       --success: #22c55e; --warn: #f59e0b;
       --radius: 14px; --safe-top: env(safe-area-inset-top); --safe-bottom: env(safe-area-inset-bottom);
     }
+    [data-theme="light"] {
+      --bg: #f5f5f7; --surface: #ffffff; --surface2: #e8e8ed;
+      --border: #d1d1d6; --text: #1c1c1e; --text2: #6e6e73;
+      --accent: #007aff; --accent2: #0056cc; --danger: #ff3b30;
+      --success: #34c759; --warn: #ff9500;
+    }
     * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
@@ -24,6 +30,7 @@
       min-height: 100vh; min-height: 100dvh;
       padding-top: var(--safe-top); padding-bottom: var(--safe-bottom);
       overflow-x: hidden; -webkit-font-smoothing: antialiased;
+      transition: background 0.3s, color 0.3s;
     }
     button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
     .header {
@@ -32,9 +39,10 @@
       border-bottom: 1px solid var(--border);
       padding: 16px 20px; display: flex; align-items: center; justify-content: space-between;
     }
+    [data-theme="light"] .header { background: rgba(245,245,247,0.85); }
     .header h1 { font-size: 20px; font-weight: 700; }
     .header .subtitle { font-size: 13px; color: var(--text2); }
-    .header-actions { display: flex; gap: 12px; align-items: center; }
+    .header-actions { display: flex; gap: 8px; align-items: center; }
     .btn {
       padding: 10px 20px; border-radius: 10px; font-size: 15px; font-weight: 600;
       transition: all 0.15s; display: inline-flex; align-items: center; gap: 8px;
@@ -43,10 +51,15 @@
     .btn-primary:active { background: var(--accent2); transform: scale(0.97); }
     .btn-danger { background: var(--danger); color: #fff; }
     .btn-danger:active { background: #dc2626; transform: scale(0.97); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:active { opacity: 0.85; transform: scale(0.97); }
     .btn-outline { border: 1px solid var(--border); color: var(--text2); }
     .btn-outline:active { background: var(--surface); }
     .btn-sm { padding: 6px 14px; font-size: 13px; border-radius: 8px; }
+    .btn-xs { padding: 4px 10px; font-size: 12px; border-radius: 6px; }
     .btn:disabled { opacity: 0.4; pointer-events: none; }
+    .btn-icon { padding: 6px; border-radius: 8px; font-size: 18px; line-height: 1; }
+    .btn-icon:active { background: var(--surface2); }
 
     /* Screens */
     .screen { display: none; }
@@ -77,6 +90,7 @@
       display: flex; border-bottom: 1px solid var(--border); position: sticky; top: 57px; z-index: 99;
       background: rgba(10,10,10,0.9); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
     }
+    [data-theme="light"] .tabs { background: rgba(245,245,247,0.9); }
     .tab {
       flex: 1; padding: 12px 8px; font-size: 14px; font-weight: 600; text-align: center;
       color: var(--text2); border-bottom: 2px solid transparent; transition: all 0.15s;
@@ -86,6 +100,18 @@
       display: inline-block; background: var(--danger); color: #fff; font-size: 11px;
       padding: 1px 6px; border-radius: 10px; margin-left: 4px; font-weight: 700;
     }
+
+    /* Filter bar */
+    .filter-bar {
+      display: flex; align-items: center; gap: 8px; padding: 10px 20px;
+      background: var(--surface); border-bottom: 1px solid var(--border); overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .filter-bar select, .filter-bar input[type="date"] {
+      padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface2); color: var(--text); font-size: 13px; font-family: inherit;
+    }
+    .filter-bar label { font-size: 13px; color: var(--text2); white-space: nowrap; }
 
     /* Sender list */
     .sender-list { padding: 8px 0; }
@@ -100,20 +126,24 @@
       transition: all 0.15s;
     }
     .sender-item.selected .sender-check { background: var(--accent); border-color: var(--accent); }
-    .sender-item.selected .sender-check::after { content: '✓'; color: #fff; font-size: 14px; font-weight: 700; }
+    .sender-item.selected .sender-check::after { content: '\2713'; color: #fff; font-size: 14px; font-weight: 700; }
     .sender-info { flex: 1; min-width: 0; }
     .sender-name { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sender-email { font-size: 13px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sender-snippet { font-size: 12px; color: var(--text2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.7; }
+    .sender-type { font-size: 11px; color: var(--warn); margin-top: 2px; }
     .sender-meta { text-align: right; flex-shrink: 0; }
     .sender-count { font-size: 20px; font-weight: 700; color: var(--text); }
     .sender-label { font-size: 11px; color: var(--text2); }
+    .sender-actions { display: flex; gap: 4px; margin-top: 4px; justify-content: flex-end; }
 
     /* Important emails */
     .email-item {
       padding: 14px 20px; border-bottom: 1px solid var(--border);
     }
-    .email-item .from { font-size: 15px; font-weight: 600; margin-bottom: 2px; }
+    .email-item .from { font-size: 15px; font-weight: 600; margin-bottom: 2px; display: flex; align-items: center; gap: 8px; }
     .email-item .subject { font-size: 14px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .email-item .snippet { font-size: 13px; color: var(--text2); opacity: 0.7; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .email-item .date { font-size: 12px; color: var(--text2); margin-top: 4px; }
     .email-unread { border-left: 3px solid var(--accent); }
 
@@ -135,11 +165,12 @@
       background: rgba(10,10,10,0.92); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
       border-top: 1px solid var(--border);
       padding: 12px 20px calc(12px + var(--safe-bottom));
-      display: none; gap: 10px;
+      display: none; gap: 8px; flex-wrap: wrap;
     }
+    [data-theme="light"] .action-bar { background: rgba(245,245,247,0.92); }
     .action-bar.visible { display: flex; }
-    .action-bar .btn { flex: 1; justify-content: center; }
-    .action-bar .count { font-size: 13px; color: var(--text2); align-self: center; white-space: nowrap; }
+    .action-bar .btn { flex: 1; justify-content: center; min-width: 0; }
+    .action-bar .count { font-size: 13px; color: var(--text2); align-self: center; white-space: nowrap; width: 100%; text-align: center; margin-bottom: 4px; }
 
     /* Empty */
     .empty { text-align: center; padding: 60px 24px; color: var(--text2); }
@@ -152,12 +183,12 @@
       background: var(--surface2); color: var(--text); padding: 12px 20px;
       border-radius: 12px; font-size: 14px; font-weight: 600; z-index: 200;
       box-shadow: 0 4px 20px rgba(0,0,0,0.5); opacity: 0; transition: opacity 0.2s;
-      pointer-events: none;
+      pointer-events: none; max-width: 90%; text-align: center;
     }
     .toast.show { opacity: 1; }
 
     /* Pad bottom for action bar */
-    .screen-content { padding-bottom: 100px; }
+    .screen-content { padding-bottom: 120px; }
 
     /* Select all bar */
     .select-bar {
@@ -166,6 +197,14 @@
     }
     .select-bar label { font-size: 14px; color: var(--text2); display: flex; align-items: center; gap: 8px; }
     .sort-btn { font-size: 13px; color: var(--accent); font-weight: 600; }
+
+    /* Load more */
+    .load-more {
+      text-align: center; padding: 20px;
+    }
+
+    /* Keep badge */
+    .kept-badge { font-size: 11px; color: var(--success); font-weight: 600; background: rgba(34,197,94,0.15); padding: 2px 8px; border-radius: 6px; }
   </style>
 </head>
 <body>
@@ -199,6 +238,7 @@
       <div class="subtitle" id="accountInfo"></div>
     </div>
     <div class="header-actions">
+      <button class="btn-icon" onclick="toggleTheme()" title="Toggle theme" id="themeBtn">&#9790;</button>
       <button class="btn btn-outline btn-sm" onclick="rescan()">Rescan</button>
       <button class="btn btn-outline btn-sm" onclick="signOut()">Sign Out</button>
     </div>
@@ -214,6 +254,15 @@
     <button class="tab" data-tab="lists" onclick="switchTab('lists')">
       Lists <span class="badge" id="listsBadge" style="background:var(--text2)">0</span>
     </button>
+  </div>
+
+  <!-- Date filter bar -->
+  <div class="filter-bar" id="filterBar">
+    <label>From:</label>
+    <input type="date" id="filterFrom" onchange="applyFilters()">
+    <label>To:</label>
+    <input type="date" id="filterTo" onchange="applyFilters()">
+    <button class="btn btn-outline btn-xs" onclick="clearFilters()">Clear</button>
   </div>
 
   <!-- Important tab -->
@@ -238,7 +287,8 @@
   <div class="action-bar" id="actionBar">
     <span class="count" id="selectedCount">0 selected</span>
     <button class="btn btn-outline btn-sm" onclick="markSelectedRead()">Mark Read</button>
-    <button class="btn btn-danger btn-sm" onclick="deleteSelected()">Delete All</button>
+    <button class="btn btn-success btn-sm" onclick="archiveSelected()">Archive</button>
+    <button class="btn btn-danger btn-sm" onclick="deleteSelected()">Trash</button>
   </div>
 </div>
 
@@ -247,12 +297,56 @@
 let accessToken = null;
 let userEmail = '';
 let allMessages = [];
-let senderMap = {};       // email -> { name, email, count, messages[], unsubscribe, isList }
+let senderMap = {};       // email -> { name, email, count, messages[], unsubscribe, isList, type }
 let importantEmails = [];
 let clutterSenders = [];
 let mailingListSenders = [];
 let selectedSenders = new Set();
-let sortBy = 'count'; // count | name
+let sortBy = 'count';
+let whitelistedSenders = new Set(); // persisted in localStorage
+let dateFilterFrom = null;
+let dateFilterTo = null;
+let hasMorePages = false;
+let nextPageToken = '';
+let totalFetched = 0;
+
+// ── Persistent Rules ──
+function loadRules() {
+  try {
+    const saved = localStorage.getItem('inbox_cleaner_whitelist');
+    if (saved) whitelistedSenders = new Set(JSON.parse(saved));
+  } catch {}
+}
+
+function saveRules() {
+  localStorage.setItem('inbox_cleaner_whitelist', JSON.stringify([...whitelistedSenders]));
+}
+
+function loadTheme() {
+  const saved = localStorage.getItem('inbox_cleaner_theme') || 'dark';
+  document.documentElement.dataset.theme = saved;
+  updateThemeIcon();
+  updateThemeColor();
+}
+
+function toggleTheme() {
+  const current = document.documentElement.dataset.theme || 'dark';
+  const next = current === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem('inbox_cleaner_theme', next);
+  updateThemeIcon();
+  updateThemeColor();
+}
+
+function updateThemeIcon() {
+  const isDark = (document.documentElement.dataset.theme || 'dark') === 'dark';
+  document.getElementById('themeBtn').innerHTML = isDark ? '&#9790;' : '&#9788;';
+}
+
+function updateThemeColor() {
+  const isDark = (document.documentElement.dataset.theme || 'dark') === 'dark';
+  document.getElementById('metaTheme').content = isDark ? '#0a0a0a' : '#f5f5f7';
+}
 
 // ── Auth ──
 function startAuth() {
@@ -261,7 +355,7 @@ function startAuth() {
   localStorage.setItem('gmail_client_id', clientId);
 
   const redirectUri = window.location.origin + window.location.pathname;
-  const scope = 'https://www.googleapis.com/auth/gmail.modify';
+  const scope = 'https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.send';
   const url = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
     client_id: clientId, redirect_uri: redirectUri, response_type: 'token',
     scope, prompt: 'consent', access_type: 'online'
@@ -308,19 +402,26 @@ async function scanInbox() {
 
   setLoading('Finding unread emails...', 0);
 
-  // Fetch unread messages (up to 500)
+  // Fetch unread messages with pagination support (no limit)
   let messages = [];
   let pageToken = '';
   let page = 0;
-  while (page < 5) {
+  const maxPages = 50; // up to 5000 emails
+  while (page < maxPages) {
     const params = new URLSearchParams({ q: 'is:unread', maxResults: '100' });
     if (pageToken) params.set('pageToken', pageToken);
     const resp = await gmailFetch(`messages?${params}`);
     if (resp.messages) messages.push(...resp.messages);
-    setLoading(`Found ${messages.length} unread emails...`, Math.min((page + 1) * 20, 40));
-    pageToken = resp.nextPageToken;
-    if (!pageToken) break;
+    setLoading(`Found ${messages.length} unread emails...`, Math.min((page + 1) * 4, 40));
+    nextPageToken = resp.nextPageToken || '';
+    if (!nextPageToken) break;
+    pageToken = nextPageToken;
     page++;
+    // After first 500, offer to load more
+    if (messages.length >= 500 && page === 5) {
+      hasMorePages = !!nextPageToken;
+      break;
+    }
   }
 
   if (messages.length === 0) {
@@ -329,15 +430,16 @@ async function scanInbox() {
     return;
   }
 
+  totalFetched = messages.length;
   setLoading(`Loading ${messages.length} email details...`, 45);
 
-  // Fetch message details in batches
+  // Fetch message details in batches (with snippet for preview)
   allMessages = [];
   const batchSize = 20;
   for (let i = 0; i < messages.length; i += batchSize) {
     const batch = messages.slice(i, i + batchSize);
     const details = await Promise.all(batch.map(m =>
-      gmailFetch(`messages/${m.id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=List-Unsubscribe&metadataHeaders=List-Id&metadataHeaders=Precedence`)
+      gmailFetch(`messages/${m.id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=List-Unsubscribe&metadataHeaders=List-Id&metadataHeaders=Precedence&metadataHeaders=X-Mailer`)
     ));
     allMessages.push(...details);
     const pct = 45 + (55 * Math.min(i + batchSize, messages.length) / messages.length);
@@ -347,6 +449,83 @@ async function scanInbox() {
   analyzeMessages();
   renderAll();
   showScreen('mainApp');
+}
+
+async function loadMoreEmails() {
+  if (!nextPageToken) return;
+  toast('Loading more emails...');
+  let messages = [];
+  let pageToken = nextPageToken;
+  let page = 0;
+  while (page < 5) {
+    const params = new URLSearchParams({ q: 'is:unread', maxResults: '100' });
+    if (pageToken) params.set('pageToken', pageToken);
+    const resp = await gmailFetch(`messages?${params}`);
+    if (resp.messages) messages.push(...resp.messages);
+    nextPageToken = resp.nextPageToken || '';
+    if (!nextPageToken) break;
+    pageToken = nextPageToken;
+    page++;
+  }
+  hasMorePages = !!nextPageToken;
+  totalFetched += messages.length;
+
+  // Fetch details
+  const batchSize = 20;
+  for (let i = 0; i < messages.length; i += batchSize) {
+    const batch = messages.slice(i, i + batchSize);
+    const details = await Promise.all(batch.map(m =>
+      gmailFetch(`messages/${m.id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=List-Unsubscribe&metadataHeaders=List-Id&metadataHeaders=Precedence&metadataHeaders=X-Mailer`)
+    ));
+    allMessages.push(...details);
+  }
+
+  analyzeMessages();
+  renderAll();
+  toast(`Loaded ${totalFetched} total emails`);
+}
+
+// ── Email Type Detection ──
+function detectEmailType(headers, senderEmail) {
+  const from = (headers['from'] || '').toLowerCase();
+  const subject = (headers['subject'] || '').toLowerCase();
+  const listUnsub = headers['list-unsubscribe'] || '';
+  const listId = headers['list-id'] || '';
+  const precedence = (headers['precedence'] || '').toLowerCase();
+  const xMailer = (headers['x-mailer'] || '').toLowerCase();
+
+  // Transactional indicators: receipts, shipping, verification, password reset
+  const transactionalPatterns = [
+    /receipt/i, /order\s*(confirm|ship|deliver)/i, /shipping/i, /tracking/i,
+    /invoice/i, /payment/i, /verify\s*your/i, /confirm\s*your/i,
+    /password\s*(reset|change)/i, /security\s*alert/i, /sign.?in\s*(attempt|alert)/i,
+    /two.?factor/i, /2fa/i, /one.?time\s*(code|password)/i, /otp/i,
+    /welcome\s*to/i, /account\s*(created|activated)/i
+  ];
+
+  const fromTransactional = [
+    /noreply@/i, /no-reply@/i, /donotreply@/i, /notifications?@/i,
+    /billing@/i, /receipts?@/i, /orders?@/i, /support@/i, /alerts?@/i
+  ];
+
+  // Newsletter indicators
+  const newsletterPatterns = [
+    /newsletter/i, /digest/i, /weekly\s*(update|roundup|recap)/i,
+    /monthly\s*(update|roundup|recap)/i, /daily\s*(update|brief)/i,
+    /issue\s*#?\d+/i, /edition/i, /unsubscribe/i
+  ];
+
+  const isTransactional = transactionalPatterns.some(p => p.test(subject)) ||
+                           fromTransactional.some(p => p.test(senderEmail));
+
+  const isNewsletter = newsletterPatterns.some(p => p.test(subject)) ||
+                        !!(listId && listUnsub) ||
+                        (precedence === 'bulk' && !!listUnsub);
+
+  if (isTransactional) return 'transactional';
+  if (isNewsletter) return 'newsletter';
+  if (listUnsub || listId || precedence === 'bulk' || precedence === 'list') return 'list';
+  return 'personal';
 }
 
 // ── Analysis ──
@@ -366,35 +545,44 @@ function analyzeMessages() {
     const listId = headers['list-id'] || '';
     const precedence = (headers['precedence'] || '').toLowerCase();
     const isList = !!(unsubscribe || listId || precedence === 'bulk' || precedence === 'list');
+    const emailType = detectEmailType(headers, email);
+    const snippet = msg.snippet || '';
 
     if (!senderMap[email]) {
-      senderMap[email] = { name, email, count: 0, messages: [], unsubscribe: '', isList: false };
+      senderMap[email] = { name, email, count: 0, messages: [], unsubscribe: '', isList: false, type: 'personal' };
     }
     senderMap[email].count++;
-    senderMap[email].messages.push({ id: msg.id, subject, date: parseInt(msg.internalDate), threadId: msg.threadId });
+    senderMap[email].messages.push({ id: msg.id, subject, date: parseInt(msg.internalDate), threadId: msg.threadId, snippet });
     if (unsubscribe) senderMap[email].unsubscribe = unsubscribe;
     if (isList) senderMap[email].isList = true;
+    if (emailType !== 'personal') senderMap[email].type = emailType;
     if (name && name.length > senderMap[email].name.length) senderMap[email].name = name;
   }
 
-  // Classify: important = single emails from real people, clutter = bulk senders
+  classifySenders();
+}
+
+function classifySenders() {
   const allSenders = Object.values(senderMap);
 
-  // Important: non-list senders with <=2 emails (likely real people)
+  // Important: whitelisted senders + non-list senders with <=2 emails (likely real people)
   importantEmails = [];
   for (const s of allSenders) {
-    if (!s.isList && s.count <= 2) {
+    const isWhitelisted = whitelistedSenders.has(s.email);
+    const isPersonal = !s.isList && s.count <= 2 && s.type === 'personal';
+    if (isWhitelisted || isPersonal) {
       for (const m of s.messages) {
-        importantEmails.push({ ...m, from: s.name || s.email });
+        importantEmails.push({ ...m, from: s.name || s.email, email: s.email, whitelisted: isWhitelisted });
       }
     }
   }
   importantEmails.sort((a, b) => b.date - a.date);
 
-  // Clutter: anyone with 3+ emails or is a mailing list
-  clutterSenders = allSenders.filter(s => s.count >= 3 || s.isList).sort((a, b) => b.count - a.count);
+  // Clutter: anyone with 3+ emails or is a list, NOT whitelisted
+  clutterSenders = allSenders.filter(s => !whitelistedSenders.has(s.email) && (s.count >= 3 || s.isList))
+    .sort((a, b) => b.count - a.count);
 
-  // Mailing lists: senders with unsubscribe headers
+  // Mailing lists with unsubscribe
   mailingListSenders = allSenders.filter(s => s.unsubscribe).sort((a, b) => b.count - a.count);
 
   selectedSenders = new Set();
@@ -407,26 +595,72 @@ function parseFrom(raw) {
   return { name: '', email: emailMatch ? emailMatch[1].toLowerCase() : raw.toLowerCase() };
 }
 
+// ── Date Filtering ──
+function applyFilters() {
+  const fromVal = document.getElementById('filterFrom').value;
+  const toVal = document.getElementById('filterTo').value;
+  dateFilterFrom = fromVal ? new Date(fromVal).getTime() : null;
+  dateFilterTo = toVal ? new Date(toVal + 'T23:59:59').getTime() : null;
+  renderAll();
+}
+
+function clearFilters() {
+  document.getElementById('filterFrom').value = '';
+  document.getElementById('filterTo').value = '';
+  dateFilterFrom = null;
+  dateFilterTo = null;
+  renderAll();
+}
+
+function filterByDate(items) {
+  if (!dateFilterFrom && !dateFilterTo) return items;
+  return items.filter(item => {
+    const d = item.date || 0;
+    if (dateFilterFrom && d < dateFilterFrom) return false;
+    if (dateFilterTo && d > dateFilterTo) return false;
+    return true;
+  });
+}
+
+function filterSendersByDate(senders) {
+  if (!dateFilterFrom && !dateFilterTo) return senders;
+  return senders.filter(s => s.messages.some(m => {
+    if (dateFilterFrom && m.date < dateFilterFrom) return false;
+    if (dateFilterTo && m.date > dateFilterTo) return false;
+    return true;
+  }));
+}
+
 // ── Rendering ──
 function renderAll() {
   renderImportant();
   renderClutter();
   renderMailingLists();
-  document.getElementById('importantBadge').textContent = importantEmails.length;
-  document.getElementById('clutterBadge').textContent = clutterSenders.length;
-  document.getElementById('listsBadge').textContent = mailingListSenders.length;
+
+  const filteredImportant = filterByDate(importantEmails);
+  const filteredClutter = filterSendersByDate(clutterSenders);
+  const filteredLists = filterSendersByDate(mailingListSenders);
+
+  document.getElementById('importantBadge').textContent = filteredImportant.length;
+  document.getElementById('clutterBadge').textContent = filteredClutter.length;
+  document.getElementById('listsBadge').textContent = filteredLists.length;
 }
 
 function renderImportant() {
   const el = document.getElementById('importantList');
-  if (importantEmails.length === 0) {
+  const filtered = filterByDate(importantEmails);
+  if (filtered.length === 0) {
     el.innerHTML = '<div class="empty"><div class="icon">&#9993;</div><p>No important unread emails detected.<br>Everything looks like bulk/list mail.</p></div>';
     return;
   }
-  el.innerHTML = importantEmails.map(e => `
+  el.innerHTML = filtered.map(e => `
     <div class="email-item email-unread">
-      <div class="from">${esc(e.from)}</div>
+      <div class="from">
+        ${esc(e.from)}
+        ${e.whitelisted ? '<span class="kept-badge">Kept</span>' : ''}
+      </div>
       <div class="subject">${esc(e.subject)}</div>
+      ${e.snippet ? `<div class="snippet">${esc(e.snippet)}</div>` : ''}
       <div class="date">${formatDate(e.date)}</div>
     </div>
   `).join('');
@@ -434,52 +668,130 @@ function renderImportant() {
 
 function renderClutter() {
   const el = document.getElementById('clutterList');
-  if (clutterSenders.length === 0) {
+  const filtered = filterSendersByDate(clutterSenders);
+  if (filtered.length === 0) {
     el.innerHTML = '<div class="empty"><div class="icon">&#10024;</div><p>No clutter detected!</p></div>';
     return;
   }
-  const sorted = [...clutterSenders].sort(sortBy === 'count' ? (a, b) => b.count - a.count : (a, b) => (a.name || a.email).localeCompare(b.name || b.email));
-  el.innerHTML = sorted.map(s => `
+  const sorted = [...filtered].sort(sortBy === 'count' ? (a, b) => b.count - a.count : (a, b) => (a.name || a.email).localeCompare(b.name || b.email));
+  let html = sorted.map(s => {
+    const typeLabel = s.type === 'newsletter' ? 'Newsletter' : s.type === 'transactional' ? 'Transactional' : s.type === 'list' ? 'Mailing List' : '';
+    const latestSnippet = s.messages.length > 0 ? s.messages.sort((a, b) => b.date - a.date)[0].snippet : '';
+    return `
     <div class="sender-item ${selectedSenders.has(s.email) ? 'selected' : ''}" onclick="toggleSender('${esc(s.email)}')">
       <div class="sender-check"></div>
       <div class="sender-info">
         <div class="sender-name">${esc(s.name || s.email)}</div>
         <div class="sender-email">${esc(s.email)}</div>
+        ${latestSnippet ? `<div class="sender-snippet">${esc(latestSnippet)}</div>` : ''}
+        ${typeLabel ? `<div class="sender-type">${typeLabel}</div>` : ''}
       </div>
       <div class="sender-meta">
         <div class="sender-count">${s.count}</div>
         <div class="sender-label">emails</div>
+        <div class="sender-actions">
+          <button class="btn btn-outline btn-xs" onclick="event.stopPropagation();keepSender('${esc(s.email)}')" title="Keep as Important">Keep</button>
+        </div>
       </div>
     </div>
-  `).join('');
+  `}).join('');
+
+  // Load more button
+  if (hasMorePages) {
+    html += `<div class="load-more"><button class="btn btn-outline" onclick="loadMoreEmails()">Load More Emails (${totalFetched}+ loaded)</button></div>`;
+  }
+
+  el.innerHTML = html;
   updateActionBar();
 }
 
 function renderMailingLists() {
   const el = document.getElementById('mailingLists');
-  if (mailingListSenders.length === 0) {
+  const filtered = filterSendersByDate(mailingListSenders);
+  if (filtered.length === 0) {
     el.innerHTML = '<div class="empty"><div class="icon">&#128237;</div><p>No mailing lists with unsubscribe links found.</p></div>';
     return;
   }
-  el.innerHTML = mailingListSenders.map(s => {
-    const link = extractUnsubLink(s.unsubscribe);
+  el.innerHTML = filtered.map(s => {
+    const httpLink = extractUnsubLink(s.unsubscribe);
+    const mailtoLink = extractMailtoUnsub(s.unsubscribe);
+    let unsubBtn;
+    if (httpLink) {
+      unsubBtn = `<a href="${esc(httpLink)}" target="_blank" rel="noopener" class="btn-unsub" onclick="event.stopPropagation()">Unsubscribe</a>`;
+    } else if (mailtoLink) {
+      unsubBtn = `<button class="btn-unsub" onclick="event.stopPropagation();sendMailtoUnsub('${esc(mailtoLink)}','${esc(s.email)}')">Unsub via Email</button>`;
+    } else {
+      unsubBtn = `<span class="btn-unsub done">No Link</span>`;
+    }
     return `
     <div class="ml-item">
       <div class="ml-info">
         <div class="ml-name">${esc(s.name || s.email)}</div>
-        <div class="ml-detail">${s.count} emails &middot; ${esc(s.email)}</div>
+        <div class="ml-detail">${s.count} emails &middot; ${esc(s.email)}${s.type === 'newsletter' ? ' &middot; Newsletter' : s.type === 'transactional' ? ' &middot; Transactional' : ''}</div>
       </div>
-      ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener" class="btn-unsub" onclick="event.stopPropagation()">Unsubscribe</a>` : `<span class="btn-unsub done">Email Only</span>`}
+      ${unsubBtn}
     </div>
   `}).join('');
 }
 
 function extractUnsubLink(raw) {
   if (!raw) return '';
-  // Look for http(s) link first
   const httpMatch = raw.match(/<?(https?:\/\/[^>,\s]+)>?/);
   if (httpMatch) return httpMatch[1];
   return '';
+}
+
+function extractMailtoUnsub(raw) {
+  if (!raw) return '';
+  const mailtoMatch = raw.match(/<?(mailto:[^>,\s]+)>?/i);
+  if (mailtoMatch) return mailtoMatch[1];
+  return '';
+}
+
+// ── Mailto Unsubscribe via Gmail API ──
+async function sendMailtoUnsub(mailtoUri, senderEmail) {
+  try {
+    // Parse mailto: URI
+    const parsed = new URL(mailtoUri);
+    const to = parsed.pathname || decodeURIComponent(mailtoUri.replace('mailto:', '').split('?')[0]);
+    const params = new URLSearchParams(parsed.search);
+    const subject = params.get('subject') || 'Unsubscribe';
+    const body = params.get('body') || 'Please unsubscribe me from this mailing list.';
+
+    // Build RFC 2822 message
+    const message = [
+      `To: ${to}`,
+      `Subject: ${subject}`,
+      `Content-Type: text/plain; charset=utf-8`,
+      '',
+      body
+    ].join('\r\n');
+
+    // Base64url encode
+    const encoded = btoa(unescape(encodeURIComponent(message)))
+      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+    await gmailPost('messages/send', { raw: encoded });
+    toast(`Unsubscribe email sent for ${senderEmail}`);
+  } catch (e) {
+    toast('Error sending unsubscribe: ' + e.message);
+  }
+}
+
+// ── Keep (Whitelist) Sender ──
+function keepSender(email) {
+  whitelistedSenders.add(email);
+  saveRules();
+  classifySenders();
+  renderAll();
+  toast(`${senderMap[email]?.name || email} moved to Important`);
+}
+
+function unkeepSender(email) {
+  whitelistedSenders.delete(email);
+  saveRules();
+  classifySenders();
+  renderAll();
 }
 
 // ── Interactions ──
@@ -498,7 +810,8 @@ function toggleSender(email) {
 
 function toggleSelectAll() {
   const all = document.getElementById('selectAll').checked;
-  if (all) clutterSenders.forEach(s => selectedSenders.add(s.email));
+  const filtered = filterSendersByDate(clutterSenders);
+  if (all) filtered.forEach(s => selectedSenders.add(s.email));
   else selectedSenders.clear();
   renderClutter();
 }
@@ -522,7 +835,6 @@ async function markSelectedRead() {
   const msgIds = getSelectedMessageIds();
   toast(`Marking ${msgIds.length} emails as read...`);
   try {
-    // Batch modify in chunks of 1000
     for (let i = 0; i < msgIds.length; i += 1000) {
       await gmailPost('messages/batchModify', {
         ids: msgIds.slice(i, i + 1000),
@@ -530,7 +842,25 @@ async function markSelectedRead() {
       });
     }
     toast(`Marked ${msgIds.length} emails as read!`);
-    // Remove from our local state
+    removeSelectedFromState();
+    renderAll();
+  } catch (e) { toast('Error: ' + e.message); }
+}
+
+async function archiveSelected() {
+  if (selectedSenders.size === 0) return;
+  const msgIds = getSelectedMessageIds();
+  const count = msgIds.length;
+  if (!confirm(`Archive ${count} emails from ${selectedSenders.size} senders? (removes from Inbox)`)) return;
+  toast(`Archiving ${count} emails...`);
+  try {
+    for (let i = 0; i < msgIds.length; i += 1000) {
+      await gmailPost('messages/batchModify', {
+        ids: msgIds.slice(i, i + 1000),
+        removeLabelIds: ['INBOX']
+      });
+    }
+    toast(`Archived ${count} emails!`);
     removeSelectedFromState();
     renderAll();
   } catch (e) { toast('Error: ' + e.message); }
@@ -566,17 +896,7 @@ function getSelectedMessageIds() {
 function removeSelectedFromState() {
   for (const email of selectedSenders) delete senderMap[email];
   selectedSenders.clear();
-  // Re-classify
-  const allSenders = Object.values(senderMap);
-  importantEmails = [];
-  for (const s of allSenders) {
-    if (!s.isList && s.count <= 2) {
-      for (const m of s.messages) importantEmails.push({ ...m, from: s.name || s.email });
-    }
-  }
-  importantEmails.sort((a, b) => b.date - a.date);
-  clutterSenders = allSenders.filter(s => s.count >= 3 || s.isList).sort((a, b) => b.count - a.count);
-  mailingListSenders = allSenders.filter(s => s.unsubscribe).sort((a, b) => b.count - a.count);
+  classifySenders();
 }
 
 async function rescan() {
@@ -614,6 +934,9 @@ function formatDate(ts) {
 
 // ── Init ──
 window.addEventListener('load', () => {
+  loadRules();
+  loadTheme();
+
   const saved = localStorage.getItem('gmail_client_id');
   if (saved) document.getElementById('clientId').value = saved;
 
